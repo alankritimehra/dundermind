@@ -22,10 +22,25 @@
   }
 }
 
+@keyframes modal-in {
+  0% {
+    transform: translateY(-10px) scale(0.97);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
 .animate-ripple {
   animation: ripple-expand 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .animate-toast {
   animation: toast-in 0.22s ease-out forwards;
+}
+
+.animate-modal {
+  animation: modal-in 0.2s ease-out forwards;
 }

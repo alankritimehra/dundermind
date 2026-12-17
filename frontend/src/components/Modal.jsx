@@ -40,11 +40,10 @@ export default function Modal({
       aria-modal="true"
     >
       <div
-        className={`w-full ${maxWidth} bg-[#FFFDF9] border border-[#D8C9B4] rounded-2xl shadow-2xl overflow-hidden animate-toast`}
-        style={{ transform: 'none' }}
+        className={`w-full ${maxWidth} max-h-[90vh] flex flex-col bg-[#FFFDF9] border border-[#D8C9B4] rounded-2xl shadow-2xl overflow-hidden animate-modal`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-4 bg-[#FAF4EA] border-b border-[#E7DAC6] flex items-center justify-between gap-3">
+        <div className="px-5 py-4 bg-[#FAF4EA] border-b border-[#E7DAC6] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             {Icon && (
               <div className="w-9 h-9 rounded-xl bg-amber-100 border border-amber-200 flex items-center justify-center text-amber-800 shrink-0">
@@ -69,7 +68,7 @@ export default function Modal({
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="p-5">{children}</div>
+        <div className="p-5 overflow-y-auto">{children}</div>
       </div>
     </div>
   );
