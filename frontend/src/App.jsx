@@ -261,7 +261,7 @@ export default function App() {
     await handleSendMichaelBotMessage('Summarize what happened in the Conference Room chat');
   };
 
-  // Roster order: MichaelBot, Pam-AI, You, Dwight, Stanley, Angela
+  // Roster order: MichaelBot, Pam-AI, You
   const onlineRoster = useMemo(() => {
     if (!employee) return [];
     const michaelBot = {
@@ -275,7 +275,6 @@ export default function App() {
       modalTarget: 'michaelbot',
     };
     const pam = ROSTER_NPCS.find((n) => n.id === 'pam-ai');
-    const others = ROSTER_NPCS.filter((n) => n.id !== 'pam-ai');
     const you = {
       id: 'you',
       name: 'You',
@@ -286,7 +285,7 @@ export default function App() {
       status: 'Active',
       isYou: true,
     };
-    return [michaelBot, pam, you, ...others].filter(Boolean);
+    return [michaelBot, pam, you].filter(Boolean);
   }, [employee, currentRoom]);
 
   if (!employee) {
@@ -306,9 +305,6 @@ export default function App() {
             <h1 className="text-sm sm:text-base font-bold text-stone-800 tracking-tight truncate">
               DunderOS: The Virtual Branch
             </h1>
-            <p className="text-[10px] font-mono font-semibold tracking-wider text-stone-500 uppercase truncate">
-              PATH 03 • CHECKPOINT 1
-            </p>
           </div>
         </div>
 

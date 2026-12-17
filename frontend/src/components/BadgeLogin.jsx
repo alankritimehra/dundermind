@@ -81,8 +81,7 @@ export default function BadgeLogin({ onClockIn, initialProfile }) {
                 SCRANTON
               </span>
             </div>
-            <div className="mt-3 flex items-center justify-between text-[11px] text-stone-300">
-              <span className="font-mono tracking-wide">PATH 03 • CHECKPOINT 1</span>
+            <div className="mt-3 flex items-center justify-end text-[11px] text-stone-300">
               <span className="inline-flex items-center gap-1 text-emerald-300 font-medium">
                 <Leaf className="w-3.5 h-3.5" />
                 Paperless Badge
