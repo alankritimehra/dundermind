@@ -1,0 +1,37 @@
+[
+  {
+    "id": "doc-onboarding",
+    "title": "Intern Onboarding & First-Week Checklist",
+    "category": "Onboarding",
+    "tags": ["intern", "onboarding", "new hire", "orientation", "first week", "checklist", "setup"],
+    "content": "Welcome to the Dunder Mifflin Virtual Branch (DUNDERMIND)! All new interns complete a 3-step onboarding flow in Week 1: (1) Claim your virtual desk in Virtual Office and introduce yourself in the Conference Room chat; (2) Meet with Pam or MichaelBot at Reception to review branch accounts and client etiquette; (3) Shadow a full-time rep on at least one paper order review and finish the 20-minute Paper & Safety orientation."
+  },
+  {
+    "id": "doc-leave",
+    "title": "Intern & Employee Leave / PTO Policy",
+    "category": "HR & Leave",
+    "tags": ["leave", "pto", "time off", "vacation", "sick", "holiday", "intern", "absence"],
+    "content": "Full-time employees accrue 15 days of PTO per year plus 5 paid sick days and federal holidays. Interns receive 3 paid personal/sick days per 12-week term and may request unpaid flexible time off for exams or school commitments with 48 hours notice to their mentor (Jim or Pam) and a note in My Tasks."
+  },
+  {
+    "id": "doc-hours",
+    "title": "Virtual Office Hours & Etiquette",
+    "category": "Branch Rules",
+    "tags": ["hours", "schedule", "etiquette", "virtual office", "meetings", "dress code", "rules"],
+    "content": "Core collaboration hours are 9:00 AM to 5:00 PM ET, Monday through Friday. Keep your Virtual Office desk status updated when stepping away, mute your mic when entering the Conference Room mid-meeting, and never leave Dwight's beet-storage channel unmoderated."
+  },
+  {
+    "id": "doc-michaelbot",
+    "title": "Using MichaelBot & AI Workspace Tools",
+    "category": "AI & Tools",
+    "tags": ["michaelbot", "ai", "assistant", "tasks", "summary", "tools", "help"],
+    "content": "MichaelBot is our AI Receptionist & Agentic Assistant. Ask MichaelBot to assign tasks directly to teammates (for example: 'Assign a task to prepare the Q4 paper deck for Jim'), summarize recent Conference Room discussions into bullet points and action items, or look up branch FAQs and onboarding policies."
+  },
+  {
+    "id": "doc-expenses",
+    "title": "Client Lunches, Paper Samples & Pretzel Day",
+    "category": "Branch Rules",
+    "tags": ["expense", "client", "pretzel", "snacks", "samples", "reimbursement", "budget"],
+    "content": "Client paper sample kits are pre-approved up to $75 per prospect without manager sign-off. Client lunches require an itemized receipt uploaded before Friday 4:00 PM. Pretzel Day occurs once per quarter and attendance in the Virtual Breakroom is strongly encouraged (no cutting in line)."
+  }
+]
