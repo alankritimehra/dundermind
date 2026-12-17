@@ -1,5 +1,6 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bot,
   Building2,
   Coffee,
   Cookie,
@@ -10,6 +11,7 @@ import {
   Users,
 } from 'lucide-react';
 import BadgeLogin from './components/BadgeLogin';
+import MichaelBotModal from './components/MichaelBotModal';
 import OfficeMap from './components/OfficeMap';
 import { MeetingBoardModal, PamWelcomeModal } from './components/Modal';
 import {
@@ -33,12 +35,51 @@ export default function App() {
   const [impactPulse, setImpactPulse] = useState(false);
 
   // Interactive UI state
-  const [activeModal, setActiveModal] = useState(null); // 'pam' | 'meeting' | null
+  const [activeModal, setActiveModal] = useState(null); // 'pam' | 'meeting' | 'michaelbot' | null
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
 
-  // Meeting Board state (To-Do / Doing / Done)
+  // Shared backend-synced state: Meeting Board tasks, Conference Chat, MichaelBot
   const [boardTasks, setBoardTasks] = useState(INITIAL_BOARD_TASKS);
+  const [conferenceMessages, setConferenceMessages] = useState([]);
+  const [chatMessages, setChatMessages] = useState([]);
+  const [botMode, setBotMode] = useState('mock');
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatError, setChatError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    async function loadWorkspace() {
+      try {
+        const [tasksRes, meetingsRes, chatRes] = await Promise.all([
+          fetch('/api/tasks'),
+          fetch('/api/meetings/messages'),
+          fetch('/api/chat'),
+        ]);
+        if (!active) return;
+
+        if (tasksRes.ok) {
+          const data = await tasksRes.json();
+          if (Array.isArray(data.tasks)) setBoardTasks(data.tasks);
+        }
+        if (meetingsRes.ok) {
+          const data = await meetingsRes.json();
+          if (Array.isArray(data.messages)) setConferenceMessages(data.messages);
+        }
+        if (chatRes.ok) {
+          const data = await chatRes.json();
+          if (Array.isArray(data.messages)) setChatMessages(data.messages);
+          if (data.mode) setBotMode(data.mode);
+        }
+      } catch (err) {
+        console.warn('Running in offline UI mode:', err.message);
+      }
+    }
+    loadWorkspace();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const bumpGreenImpact = useCallback((sheets = 1, co2 = 0.1) => {
     setGreenImpact((prev) => ({
@@ -83,33 +124,156 @@ export default function App() {
     [bumpGreenImpact, showToast]
   );
 
-  const handleAddBoardTask = (title) => {
+  const handleAddBoardTask = async (title) => {
+    const owner = employee?.name || 'You';
+    bumpGreenImpact(1, 0.1);
+    try {
+      const res = await fetch('/api/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, assignee: owner, owner, column: 'todo' }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setBoardTasks(data.tasks || []);
+        return;
+      }
+    } catch {
+      // Fallback to local state if API is unavailable
+    }
     setBoardTasks((prev) => [
-      {
-        id: `task-${Date.now()}`,
-        title,
-        owner: employee?.name || 'You',
-        column: 'todo',
-      },
+      { id: `task-${Date.now()}`, title, owner, column: 'todo' },
       ...prev,
     ]);
-    bumpGreenImpact(1, 0.1);
   };
 
-  const handleMoveBoardTask = (taskId, nextColumn) => {
+  const handleMoveBoardTask = async (taskId, nextColumn) => {
+    bumpGreenImpact(1, 0.1);
     setBoardTasks((prev) =>
       prev.map((t) => (t.id === taskId ? { ...t, column: nextColumn } : t))
     );
-    bumpGreenImpact(1, 0.1);
+    try {
+      const res = await fetch(`/api/tasks/${taskId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ column: nextColumn }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setBoardTasks(data.tasks || []);
+      }
+    } catch {
+      // Local state already updated
+    }
   };
 
-  const handleDeleteBoardTask = (taskId) => {
+  const handleDeleteBoardTask = async (taskId) => {
     setBoardTasks((prev) => prev.filter((t) => t.id !== taskId));
+    try {
+      const res = await fetch(`/api/tasks/${taskId}`, { method: 'DELETE' });
+      if (res.ok) {
+        const data = await res.json();
+        setBoardTasks(data.tasks || []);
+      }
+    } catch {
+      // Local state already updated
+    }
   };
 
-  // Roster order: Pam-AI, You, Dwight, Stanley, Angela
+  const handlePostConferenceMessage = async (text) => {
+    const sender = employee?.name || 'You';
+    const role = employee?.department || 'Branch Team';
+    try {
+      const res = await fetch('/api/meetings/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sender, role, text }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setConferenceMessages(data.messages || []);
+        bumpGreenImpact(1, 0.1);
+      }
+    } catch (err) {
+      console.warn('Could not post conference message:', err.message);
+    }
+  };
+
+  const handleSendMichaelBotMessage = async (text) => {
+    setChatError('');
+    const tempUserMsg = {
+      id: `temp-${Date.now()}`,
+      role: 'user',
+      content: text,
+      actions: [],
+    };
+    setChatMessages((prev) => [...prev, tempUserMsg]);
+    setChatLoading(true);
+
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to get response from MichaelBot.');
+      }
+
+      if (data.mode) setBotMode(data.mode);
+      setChatMessages((prev) => [
+        ...prev.filter((m) => m.id !== tempUserMsg.id),
+        data.userMessage,
+        data.assistantMessage,
+      ]);
+
+      if (Array.isArray(data.tasks)) {
+        setBoardTasks(data.tasks);
+      }
+      if (Array.isArray(data.actions) && data.actions.length > 0) {
+        bumpGreenImpact(1, 0.1);
+      }
+    } catch (err) {
+      setChatMessages((prev) => prev.filter((m) => m.id !== tempUserMsg.id));
+      setChatError(err.message || 'Could not reach MichaelBot API.');
+    } finally {
+      setChatLoading(false);
+    }
+  };
+
+  const handleResetMichaelBotChat = async () => {
+    setChatError('');
+    try {
+      const res = await fetch('/api/chat', { method: 'DELETE' });
+      if (res.ok) {
+        const data = await res.json();
+        setChatMessages(data.messages || []);
+      }
+    } catch (err) {
+      setChatError(err.message || 'Could not reset chat.');
+    }
+  };
+
+  const handleSummarizeConference = async () => {
+    setActiveModal('michaelbot');
+    await handleSendMichaelBotMessage('Summarize what happened in the Conference Room chat');
+  };
+
+  // Roster order: MichaelBot, Pam-AI, You, Dwight, Stanley, Angela
   const onlineRoster = useMemo(() => {
     if (!employee) return [];
+    const michaelBot = {
+      id: 'michaelbot',
+      name: 'MichaelBot',
+      role: 'AI Receptionist & Agent',
+      color: '#2B3A4A',
+      initials: 'MB',
+      status: 'Online',
+      isAI: true,
+      modalTarget: 'michaelbot',
+    };
     const pam = ROSTER_NPCS.find((n) => n.id === 'pam-ai');
     const others = ROSTER_NPCS.filter((n) => n.id !== 'pam-ai');
     const you = {
@@ -122,7 +286,7 @@ export default function App() {
       status: 'Active',
       isYou: true,
     };
-    return [pam, you, ...others].filter(Boolean);
+    return [michaelBot, pam, you, ...others].filter(Boolean);
   }, [employee, currentRoom]);
 
   if (!employee) {
@@ -159,21 +323,32 @@ export default function App() {
           </span>
         </div>
 
-        {/* Right: Green Impact Pill */}
-        <div
-          className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold transition-transform duration-300 shrink-0 ${
-            impactPulse ? 'scale-105 bg-emerald-100 border-emerald-300' : ''
-          }`}
-        >
-          <Leaf className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-          <span className="whitespace-nowrap">
-            <span className="hidden sm:inline font-bold tracking-wide">
-              GREEN IMPACT:{' '}
+        {/* Right: MichaelBot AI + Green Impact Pill */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setActiveModal('michaelbot')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#2B3A4A] hover:bg-[#1F2C39] text-white text-xs font-semibold shadow-2xs transition cursor-pointer"
+          >
+            <Bot className="w-3.5 h-3.5 text-amber-300" />
+            <span>MichaelBot AI</span>
+          </button>
+
+          <div
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold transition-transform duration-300 shrink-0 ${
+              impactPulse ? 'scale-105 bg-emerald-100 border-emerald-300' : ''
+            }`}
+          >
+            <Leaf className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            <span className="whitespace-nowrap">
+              <span className="hidden sm:inline font-bold tracking-wide">
+                GREEN IMPACT:{' '}
+              </span>
+              {greenImpact.sheetsSaved} Sheets Saved
+              <span className="mx-1.5 text-emerald-400">|</span>
+              {greenImpact.co2Avoided.toFixed(1)} kg CO₂ Avoided
             </span>
-            {greenImpact.sheetsSaved} Sheets Saved
-            <span className="mx-1.5 text-emerald-400">|</span>
-            {greenImpact.co2Avoided.toFixed(1)} kg CO₂ Avoided
-          </span>
+          </div>
         </div>
       </header>
 
@@ -241,10 +416,16 @@ export default function App() {
               {onlineRoster.map((member) => (
                 <li
                   key={member.id}
+                  onClick={() => {
+                    if (member.modalTarget) setActiveModal(member.modalTarget);
+                    else if (member.id === 'pam-ai') setActiveModal('pam');
+                  }}
                   className={`flex items-center gap-2.5 px-2 py-1.5 rounded-lg shrink-0 ${
                     member.isYou
                       ? 'bg-amber-50/90 border border-amber-200/80'
-                      : 'hover:bg-stone-50'
+                      : member.isAI
+                        ? 'hover:bg-amber-50/70 cursor-pointer'
+                        : 'hover:bg-stone-50'
                   }`}
                 >
                   <div
@@ -324,6 +505,21 @@ export default function App() {
         onAddTask={handleAddBoardTask}
         onMoveTask={handleMoveBoardTask}
         onDeleteTask={handleDeleteBoardTask}
+        conferenceMessages={conferenceMessages}
+        onPostConferenceMessage={handlePostConferenceMessage}
+        onSummarizeConference={handleSummarizeConference}
+      />
+
+      <MichaelBotModal
+        isOpen={activeModal === 'michaelbot'}
+        onClose={() => setActiveModal(null)}
+        messages={chatMessages}
+        botMode={botMode}
+        isLoading={chatLoading}
+        error={chatError}
+        onSendMessage={handleSendMichaelBotMessage}
+        onResetChat={handleResetMichaelBotChat}
+        onOpenMeetingBoard={() => setActiveModal('meeting')}
       />
     </div>
   );

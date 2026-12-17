@@ -10,18 +10,23 @@ function normalizePriority(priority) {
   return match || 'Medium'
 }
 
-export function add_task({ title, assignee = 'Unassigned', priority = 'Medium' }) {
+export function add_task({ title, assignee = 'Unassigned', priority = 'Medium', column = 'todo' }) {
   const cleanTitle = String(title || '').trim()
   if (!cleanTitle) {
     throw new Error('Task title is required.')
   }
 
+  const cleanAssignee = String(assignee || 'Unassigned').trim() || 'Unassigned'
+  const validColumn = ['todo', 'doing', 'done'].includes(column) ? column : 'todo'
+
   const task = {
     id: createId('task'),
     title: cleanTitle,
-    assignee: String(assignee || 'Unassigned').trim() || 'Unassigned',
+    assignee: cleanAssignee,
+    owner: cleanAssignee,
     priority: normalizePriority(priority),
-    status: 'In Progress',
+    status: validColumn === 'done' ? 'Done' : 'In Progress',
+    column: validColumn,
     createdAt: new Date().toISOString(),
   }
 

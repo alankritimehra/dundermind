@@ -84,8 +84,13 @@ app.get('/api/tasks', (_req, res) => {
 
 app.post('/api/tasks', (req, res) => {
   try {
-    const { title, assignee, priority } = req.body || {}
-    const { task } = add_task({ title, assignee, priority })
+    const { title, assignee, owner, priority, column } = req.body || {}
+    const { task } = add_task({
+      title,
+      assignee: assignee || owner || 'Unassigned',
+      priority,
+      column,
+    })
     res.status(201).json({ task, tasks: store.tasks })
   } catch (err) {
     res.status(400).json({ error: err.message })
@@ -98,8 +103,14 @@ app.patch('/api/tasks/:id', (req, res) => {
     return res.status(404).json({ error: 'Task not found.' })
   }
 
+  if (req.body?.column && ['todo', 'doing', 'done'].includes(req.body.column)) {
+    task.column = req.body.column
+    task.status = req.body.column === 'done' ? 'Done' : 'In Progress'
+  }
   if (req.body?.status) {
     task.status = String(req.body.status)
+    if (task.status === 'Done') task.column = 'done'
+    else if (task.column === 'done') task.column = 'todo'
   }
   if (req.body?.priority) {
     task.priority = String(req.body.priority)
@@ -107,6 +118,16 @@ app.patch('/api/tasks/:id', (req, res) => {
   saveState()
 
   res.json({ task, tasks: store.tasks })
+})
+
+app.delete('/api/tasks/:id', (req, res) => {
+  const index = store.tasks.findIndex((t) => t.id === req.params.id)
+  if (index === -1) {
+    return res.status(404).json({ error: 'Task not found.' })
+  }
+  store.tasks.splice(index, 1)
+  saveState()
+  res.json({ tasks: store.tasks })
 })
 
 app.get('/api/meetings/messages', (_req, res) => {
